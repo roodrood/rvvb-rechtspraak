@@ -2,6 +2,7 @@
 import argparse
 import csv
 import hashlib
+import os
 import re
 import shutil
 import sqlite3
@@ -94,13 +95,21 @@ def process(db, root, url):
     data = path.read_bytes() if path.exists() else fetch(url)
     if b"%PDF-" not in data[:1024]:
         raise ValueError("Geen PDF")
-    result = subprocess.run(["pdftotext", "-enc", "UTF-8", "-", "-"],
-                            input=data, capture_output=True, timeout=120, check=True)
-    text = result.stdout.decode().strip()
     if not path.exists():
         tmp = path.with_suffix(".part")
         tmp.write_bytes(data)
         tmp.replace(path)
+    if os.getenv("RVVB_PYPDF") == "1":
+        command = [sys.executable, "-c",
+                   "import sys,io; from pypdf import PdfReader; "
+                   "pdf=PdfReader(io.BytesIO(sys.stdin.buffer.read())); "
+                   "sys.stdout.buffer.write(chr(12).join(p.extract_text() for p in pdf.pages).encode())"]
+    else:
+        command = ["pdftotext", "-enc", "UTF-8", "-", "-"]
+    result = subprocess.run(command, input=data, capture_output=True, timeout=120)
+    if result.returncode:
+        raise ValueError(result.stderr.decode(errors="replace").strip()[-300:] or "Extractiefout")
+    text = result.stdout.decode().strip()
     if not text:
         raise ValueError("Geen tekstlaag, OCR nodig")
     with db:
@@ -132,13 +141,14 @@ def main():
                     print(exc, file=sys.stderr)
                     failed = True
         if not args.index_only:
-            if not shutil.which("pdftotext"):
+            if os.getenv("RVVB_PYPDF") != "1" and not shutil.which("pdftotext"):
                 raise SystemExit("Installeer poppler-utils voor tekstextractie")
             rows = db.execute("SELECT url, bestand FROM arresten").fetchall()
-            for url, name in rows:
+            for i, (url, name) in enumerate(rows, 1):
                 if name and (root / name).is_file():
                     continue
                 try:
+                    print(f"[{i}/{len(rows)}] {url}", flush=True)
                     process(db, root, url)
                 except (OSError, ValueError, subprocess.SubprocessError) as exc:
                     failed = True
@@ -152,6 +162,8 @@ def main():
             writer = csv.writer(file, delimiter=";")
             writer.writerow([col[0] for col in rows.description])
             writer.writerows(rows)
+        total, ready, errors = db.execute("SELECT COUNT(*),COUNT(tekst),COUNT(fout) FROM arresten").fetchone()
+        print(f"{total} links | {ready} teksten | {errors} fouten")
         db.close()
     return int(failed)
 
