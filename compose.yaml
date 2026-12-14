@@ -1,0 +1,48 @@
+services:
+  db:
+    image: pgvector/pgvector:pg16
+    environment:
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?Stel DB_PASSWORD in via .env}
+    volumes:
+      - postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 5s
+      retries: 20
+  ollama:
+    image: ollama/ollama
+    volumes:
+      - modellen:/root/.ollama
+    healthcheck:
+      test: ["CMD", "ollama", "list"]
+      interval: 5s
+      retries: 20
+  modellen:
+    image: ollama/ollama
+    depends_on:
+      ollama:
+        condition: service_healthy
+    environment:
+      OLLAMA_HOST: http://ollama:11434
+    entrypoint: ["/bin/sh", "-ec", "ollama pull bge-m3 && ollama pull qwen2.5:7b"]
+  web:
+    build: .
+    ports: ["127.0.0.1:8501:8501"]
+    environment: &env
+      DATABASE_URL: postgresql://postgres:${DB_PASSWORD}@db/postgres
+      OLLAMA_HOST: http://ollama:11434
+    depends_on: &deps
+      db:
+        condition: service_healthy
+      modellen:
+        condition: service_completed_successfully
+  import:
+    build: .
+    environment: *env
+    depends_on: *deps
+    volumes:
+      - ./data:/app/data
+    command: ["python", "-u", "importeer.py"]
+volumes:
+  postgres:
+  modellen:
