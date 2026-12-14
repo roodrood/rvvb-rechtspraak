@@ -1,5 +1,15 @@
 # Rechtspraak van de Raad voor Vergunningsbetwistingen
 
+## Windows zonder Docker
+
+1. Download [de ZIP](https://github.com/roodrood/rvvb-rechtspraak/archive/refs/heads/main.zip) op de computer die gaat scrapen. Kies **Alles uitpakken** in een lokale map buiten OneDrive, bijvoorbeeld C:\\RvVb. Bewaar voldoende vrije ruimte, bij voorkeur minstens 15 GB.
+2. Installeer zo nodig [Python 3.12 of hoger voor Windows](https://www.python.org/downloads/windows/) met de optie Add Python to PATH. De scraper ondersteunt Python vanaf 3.10.
+3. Dubbelklik op **START.cmd**. Bij de eerste start installeert het script pypdf met cryptografie in de lokale map .rvvb. Internet is nodig voor installatie en DBRC. Er worden geen arresten naar GitHub of een clouddienst gestuurd.
+4. Kies **1** voor een proef met de eerste pagina van elke procedure. Controleer proef\\arresten.csv en de pdf's. Kies daarna **2** voor de volledige verzameling in data. De proefmap staat apart.
+5. Laat de pc aan en voorkom slaapstand. Stop zo nodig met Ctrl+C. Kies bij een onderbroken paginascan opnieuw **2**. Kies **3** als de volledige paginascan afgerond was en alleen downloads overblijven. Gebruik telkens dezelfde uitgepakte map. Sluit Excel tijdens de verwerking en start maar één venster.
+
+Na afloop bevat data de pdf's, rvvb.sqlite met de teksten en arresten.csv met metadata en fouten. Controleer de aantallen per procedure, ook na hervatten. Bewaar een kopie van de hele map data na afsluiting. De .rvvb-map is vervangbaar. De instructies hieronder voor Docker zijn optioneel.
+
 ## Lokale zoekinterface met bronverwijzingen
 
 Installeer Docker met Compose v2. Voer in de gekloonde projectmap de volgende opdrachten uit (Bash, met OpenSSL). De eerste opdracht maakt alleen bij de eerste start een wachtwoord aan. Bewaar dit bestand bij het bijbehorende databasevolume.
