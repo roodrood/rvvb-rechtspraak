@@ -1,5 +1,34 @@
 # Rechtspraak van de Raad voor Vergunningsbetwistingen
 
+## Lokale zoekinterface met bronverwijzingen
+
+Installeer Docker met Compose v2. Voer in de gekloonde projectmap de volgende opdrachten uit (Bash, met OpenSSL). De eerste opdracht maakt alleen bij de eerste start een wachtwoord aan. Bewaar dit bestand bij het bijbehorende databasevolume.
+
+```bash
+test -e .env || (umask 077 && echo "DB_PASSWORD=$(openssl rand -hex 24)" > .env)
+docker compose up -d --build
+docker compose logs -f import
+```
+
+Open [de zoekinterface](http://127.0.0.1:8501) nadat de modellen zijn geladen. Ctrl+C stopt het volgen van de logs. De import blijft draaien zolang Docker en de computer actief blijven. Voor een beperkte eerste proef gebruik je in plaats van de laatste twee opdrachten:
+
+```bash
+docker compose up -d --build web
+docker compose run --rm import python -u importeer.py --pages 1
+```
+
+Dat beperkt de scan tot één pagina per procedure. Eerder geregistreerde links worden ook verwerkt. Start nooit twee imports tegelijk. Voor een volledige nieuwe scan of update gebruik je opnieuw de gewone startopdracht. Na een volledige paginascan kun je alleen de downloads hervatten met `docker compose run --rm import python -u importeer.py --resume`. Met `docker compose run --rm import python rag.py` indexeer je alleen reeds aanwezige teksten.
+
+### Gebruik en controle
+
+Probeer een arrestnummer zoals RvVb-UDN-2526-0627 of een vraag over schorsing. De app combineert Nederlandse tekstzoekopdrachten en lokale BGE-M3-vectoren. De beste passage per bron-URL verschijnt voor maximaal zes documenten. Het optionele Qwen2.5 7B-antwoord verwijst naar de getoonde fragmenten. De controle op verwijzingsnummers bewijst niet dat de inhoud klopt. Controleer het origineel. De zoekmachine kan ook zwakke overeenkomsten tonen en heeft geen geïntegreerde historische wetteksten.
+
+De import verwerkt beschikbare teksten in opeenvolgende rondes. De eerste volledige scan kan uren duren, de lokale modelberekeningen op CPU mogelijk dagen. Reserveer ruimte voor meerdere GB aan modellen plus pdf's, tekst en vectorindex. Controleer met `docker compose ps -a` of de import eindigde met code 0 en vergelijk de teller in de interface met de log en data/arresten.csv. De teller telt geïndexeerde bronlinks, geen juridisch unieke zaken.
+
+De database en modellen blijven in Docker-volumes. De pdf's en SQLite-bron staan in data/. Maak regelmatig een kopie van data/ en .env en exporteer PostgreSQL met `docker compose exec -T db pg_dump -U postgres -Fc postgres > rvvb.dump` buiten versiebeheer. Gebruik `docker compose down` om te stoppen en behoud de volumes. Houd de interface lokaal, ze heeft geen gebruikersauthenticatie.
+
+## Losse scraper zonder Docker
+
 De scraper doorloopt de [DBRC-catalogus](https://www.dbrc.be/legislation) voor vernietiging (A), schorsing (S) en uiterst dringende noodzakelijkheid (UDN). Hij volgt elke volgende pagina, ook als de sortering verandert. Het RSTVB-archief betreft een andere raad.
 
 ## Starten
